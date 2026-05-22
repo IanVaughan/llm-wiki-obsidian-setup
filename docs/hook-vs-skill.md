@@ -12,7 +12,7 @@ Good hook tasks:
 
 - Write a timestamped audit note.
 - Capture session metadata.
-- Save a compacted summary.
+- Record that compaction happened.
 - Record that a tool or command ran.
 
 Bad hook tasks:
@@ -51,11 +51,10 @@ The OpenCode example in this repo follows that split. It writes one new note per
 
 For OpenCode:
 
-- `session.compacted`: good for saving compaction summaries.
+- `session.compacted`: good for recording that compaction happened. The event payload exposes the session ID, not the generated compaction summary.
 - `session.idle`: good for "work finished for now" entries.
 - `tool.execute.after`: useful for detailed instrumentation, but can be noisy.
 - `command.executed`: useful for user-triggered command logs.
 - `experimental.session.compacting`: useful for adding context before compaction, not for writing a historical log after compaction.
 
 Start with `session.compacted` and `session.idle`. Add more events only if the log is missing important history.
-

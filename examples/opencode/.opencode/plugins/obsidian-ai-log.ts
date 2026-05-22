@@ -1,9 +1,31 @@
-import type { Plugin } from "@opencode-ai/plugin"
+declare const process: {
+  env: Record<string, string | undefined>
+}
+
+type PluginContext = {
+  client?: {
+    app?: {
+      log?: (input: {
+        body: {
+          service: string
+          level: "debug" | "info" | "warn" | "error"
+          message: string
+          extra?: Record<string, unknown>
+        }
+      }) => Promise<void>
+    }
+  }
+}
+
+type OpenCodeEvent = {
+  type: string
+  properties?: Record<string, unknown>
+}
 
 type LogEvent = {
   type: string
-  summary?: string
   sessionID?: string
+  payload?: Record<string, unknown>
   [key: string]: unknown
 }
 
@@ -26,9 +48,12 @@ function slugTimestamp(date: Date) {
   return date.toISOString().replace(/[:.]/g, "-")
 }
 
+function eventTag(type: string) {
+  return type.replace(/[^a-zA-Z0-9/-]+/g, "-")
+}
+
 function buildNote(event: LogEvent, now: Date) {
   const date = now.toISOString().slice(0, 10)
-  const summary = event.summary || "No summary was provided by the event payload."
   const sessionID = event.sessionID || "unknown"
 
   return `---
@@ -41,14 +66,14 @@ tags:
   - ai-log
   - llm-wiki
   - opencode
-  - opencode/${event.type.replaceAll(".", "-")}
+  - opencode/${eventTag(event.type)}
 ---
 
 # ${event.type} ${now.toISOString()}
 
 ## Summary
 
-${summary}
+OpenCode emitted the \`${event.type}\` event.
 
 ## Links
 
@@ -58,7 +83,7 @@ ${summary}
 ## Raw Event
 
 \`\`\`json
-${JSON.stringify(event, null, 2)}
+${JSON.stringify(event.payload || {}, null, 2)}
 \`\`\`
 `
 }
@@ -91,13 +116,13 @@ async function logEvent(event: LogEvent) {
   const now = new Date()
   const root = env("OBSIDIAN_AI_LOG_PATH", defaultLogPath).replace(/^\/|\/$/g, "")
   const date = now.toISOString().slice(0, 10)
-  const filename = `${slugTimestamp(now)}-${event.type.replaceAll(".", "-")}.md`
+  const filename = `${slugTimestamp(now)}-${eventTag(event.type)}.md`
   const path = `${root}/${date}/${filename}`
   await writeObsidianNote(path, buildNote(event, now))
 }
 
-export const ObsidianAILog: Plugin = async ({ client }) => {
-  await client.app.log({
+export const ObsidianAILog = async ({ client }: PluginContext) => {
+  await client?.app?.log?.({
     body: {
       service: "obsidian-ai-log",
       level: "info",
@@ -106,19 +131,16 @@ export const ObsidianAILog: Plugin = async ({ client }) => {
   })
 
   return {
-    "session.compacted": async (input) => {
-      await logEvent({
-        type: "session.compacted",
-        ...input,
-      })
-    },
+    event: async ({ event }: { event: OpenCodeEvent }) => {
+      if (event.type !== "session.compacted" && event.type !== "session.idle") {
+        return
+      }
 
-    "session.idle": async (input) => {
       await logEvent({
-        type: "session.idle",
-        ...input,
+        type: event.type,
+        sessionID: typeof event.properties?.sessionID === "string" ? event.properties.sessionID : undefined,
+        payload: event.properties || {},
       })
     },
   }
 }
-
