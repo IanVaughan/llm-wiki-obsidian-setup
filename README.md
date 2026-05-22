@@ -1,6 +1,6 @@
 # Agent-Agnostic LLM Wiki Setup
 
-This repo is a shareable setup package for building an LLM-maintained Obsidian wiki. It is not intended to be your live Obsidian vault. Copy the relevant files from this repo into the correct agent or vault locations.
+This repo is a shareable setup package for building an LLM-maintained Obsidian wiki. It is not intended to be your live Obsidian vault. Copy the relevant files from this repo into the correct global agent, provider, or vault locations.
 
 The pattern is based on Andrej Karpathy's [LLM Wiki gist](https://gist.githubusercontent.com/karpathy/442a6bf555914893e9891c11519de94f/raw/ac46de1ad27f92b28ac95459c782c07f6b8c964a/llm-wiki.md): raw sources stay immutable, the agent maintains a persistent interlinked markdown wiki, and a schema file tells the agent how to operate.
 
@@ -50,20 +50,51 @@ Use a hook/plugin when the task should happen automatically:
 
 For this setup, the hook should not try to maintain the whole wiki. It should write a small, structured log note. The skill should do the richer wiki integration.
 
+## Install Model
+
+You do not need to copy files into every project directory.
+
+The recommended setup is:
+
+- Install the reusable skill globally.
+- Install the optional OpenCode hook globally.
+- Keep the Obsidian vault starter in your actual vault.
+- Use project-local files only when one project needs special rules.
+
+Project-local installs are still useful for teams because the workflow travels with the repo, but for a personal workflow the global install is simpler.
+
 ## Files To Copy
 
 ### Portable Agent Files
 
-Copy these into projects where you want agents to understand the workflow:
+Recommended global install:
+
+```text
+~/.agents/AGENTS.md
+~/.agents/skills/llm-wiki-maintainer/SKILL.md
+```
+
+OpenCode supports global agent-compatible skills at `~/.agents/skills/<name>/SKILL.md`, plus project-local `.agents/skills/<name>/SKILL.md` ([OpenCode skills docs](https://opencode.ai/docs/skills/)).
+
+If you want OpenCode to include the general wiki instructions in every session, add this to your global OpenCode config at `~/.config/opencode/opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["~/.agents/AGENTS.md"]
+}
+```
+
+OpenCode's config docs describe global config at `~/.config/opencode/opencode.json` and the `instructions` option for loading instruction files ([OpenCode config docs](https://opencode.ai/docs/config/)).
+
+Optional project-local install:
 
 ```text
 .agents/AGENTS.md
 .agents/skills/llm-wiki-maintainer/SKILL.md
 ```
 
-OpenCode supports agent-compatible skills at `.agents/skills/<name>/SKILL.md`, along with `.opencode/skills` and `.claude/skills` ([OpenCode skills docs](https://opencode.ai/docs/skills/)).
-
-For tools that do not read `.agents/AGENTS.md` directly, copy the content into that tool's preferred instruction file, such as `AGENTS.md`, `CLAUDE.md`, or equivalent.
+For non-OpenCode tools, treat `.agents/AGENTS.md` as the portable source of truth and copy or reference it through that tool's global/user instruction mechanism. The exact global location is provider-specific.
 
 ### Obsidian Vault Starter
 
@@ -92,19 +123,29 @@ Copy this only if you want automatic OpenCode logging:
 examples/opencode/.opencode/plugins/obsidian-ai-log.ts
 ```
 
-To install for one project:
-
-```text
-<your-project>/.opencode/plugins/obsidian-ai-log.ts
-```
-
-To install globally:
+Recommended global install:
 
 ```text
 ~/.config/opencode/plugins/obsidian-ai-log.ts
 ```
 
-OpenCode loads local plugins from `.opencode/plugins/` and global plugins from `~/.config/opencode/plugins/` ([OpenCode plugin docs](https://opencode.ai/docs/plugins/)).
+Optional project-local install:
+
+```text
+<your-project>/.opencode/plugins/obsidian-ai-log.ts
+```
+
+OpenCode loads plugin files from `.opencode/plugins/` and `~/.config/opencode/plugins/`. You can also load plugins from npm through the `plugin` config option ([OpenCode plugin docs](https://opencode.ai/docs/plugins/)).
+
+### OpenCode Global Config Example
+
+This repo includes an example global config snippet:
+
+```text
+examples/opencode/opencode.global.example.json
+```
+
+Use it as a reference for wiring global instructions and skill permissions. Do not blindly overwrite your existing `~/.config/opencode/opencode.json`; merge the relevant keys.
 
 ## Obsidian REST API Setup
 
@@ -138,12 +179,15 @@ Tags are useful for broad grouping, but links are what create meaningful graph s
 
 ## Suggested Workflow
 
-1. Drop raw source material into `raw/`.
-2. Ask the agent to use the `llm-wiki-maintainer` skill to ingest one source.
-3. Review the generated/updated wiki pages.
-4. Let the agent update `wiki/index.md` and `wiki/log.md`.
-5. Periodically ask the agent to lint the wiki.
-6. Optionally enable provider-specific hooks to create automatic audit notes.
+1. Install the skill globally at `~/.agents/skills/llm-wiki-maintainer/SKILL.md`.
+2. Optionally configure global OpenCode instructions to include `~/.agents/AGENTS.md`.
+3. Copy the starter `raw/` and `wiki/` folders into your Obsidian vault.
+4. Drop raw source material into `raw/`.
+5. Ask the agent to use the `llm-wiki-maintainer` skill to ingest one source.
+6. Review the generated/updated wiki pages.
+7. Let the agent update `wiki/index.md` and `wiki/log.md`.
+8. Periodically ask the agent to lint the wiki.
+9. Optionally enable provider-specific hooks to create automatic audit notes.
 
 Example prompt:
 
@@ -162,4 +206,3 @@ Provider-specific automation belongs under `examples/`:
 - Future adapters can be added for Claude Code, Codex, or other tools.
 
 This avoids tying the core wiki workflow to a single provider.
-
